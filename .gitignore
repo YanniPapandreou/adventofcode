@@ -1,0 +1,9 @@
+# Ignore all files named 'main' (no extension) in any directory
+main
+
+# Ignore all files named 'main' in any subdirectory
+**/main
+
+# Do NOT ignore files named 'main.roc' anywhere
+!main.roc
+!**/main.roc
