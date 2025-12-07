@@ -3,32 +3,62 @@ app [main!] { pf: platform "https://github.com/roc-lang/basic-cli/releases/downl
 import pf.Stdout
 import "example" as input : Str
 
+Range : [Pair U64 U64]
+Ranges : List Range
 Operation : [Add, Multiply]
 Problem : { nums : List U64, op : Operation }
 Problems : List Problem
 
 main! = |_args|
-    problems = parse_input(input)
-    dbg extract_problems(input)
+    problem_lines = split_into_problem_lines(input)
+    problems = problem_lines |> List.map(parse_problem_row)
     total = solve(problems)
-    Stdout.line!("The total is ${Num.to_str(total)}")
+    Stdout.line!("The total is: ${Num.to_str(total)}")
 
 split_lines : Str -> List Str
-split_lines = |s| s |> Str.trim |> Str.split_on("\n")
+split_lines = |s| s |> Str.trim_start |> Str.split_on("\n") |> List.keep_if(|line| line != "")
 
-parse_input : Str -> Problems
-parse_input = |in|
-    tmp =
-        in
-        |> split_lines
-        |> List.map(
-            |line|
-                line
-                |> Str.trim
-                |> Str.split_on(" ")
-                |> List.keep_if(|x| x != ""),
-        )
-    tmp |> transpose |> List.map(parse_problem_row)
+find_ops_inds : Str -> List U64
+find_ops_inds = |s|
+    lines = split_lines(s)
+    when List.last(lines) is
+        Ok line ->
+            line
+            |> Str.to_utf8
+            |> List.walk_with_index(
+                [],
+                |inds, char, i|
+                    when char is
+                        ' ' -> inds
+                        _ -> List.append(inds, i),
+            )
+
+        Err _ -> crash "No lines found"
+
+expect
+    func_out = find_ops_inds(input)
+    func_out == [0, 4, 8, 12]
+
+inds_to_ranges : List U64, U64 -> Ranges
+inds_to_ranges = |inds, end|
+    indices = inds |> List.append(end)
+    List.map2(indices, List.drop_first(indices, 1), Pair)
+
+expect
+    func_out = inds_to_ranges([0, 4, 8, 12], 14)
+    func_out == [Pair 0 4, Pair 4 8, Pair 8 12, Pair 12 14]
+
+extract_range : List a, Range -> List a
+extract_range = |list, range|
+    when range is
+        Pair i j -> List.sublist(list, { start: i, len: j - i - 1 })
+
+extract_ranges : List a, Ranges -> List (List a)
+extract_ranges = |list, ranges| ranges |> List.map(|range| extract_range(list, range))
+
+expect
+    func_out = extract_ranges([0, 1, 2, 3, 4, 5, 6, 7], [Pair 2 5, Pair 5 8])
+    func_out == [[2, 3], [5, 6]]
 
 prepend_row : List a, List (List a) -> List (List a)
 prepend_row = |row, cols|
@@ -45,9 +75,20 @@ transpose = |rows|
                 rows |> List.walk(List.repeat([], n_cols), |cols, r| prepend_row(r, cols))
     out |> List.map(List.reverse)
 
+split_into_problem_lines : Str -> List (List Str)
+split_into_problem_lines = |in|
+    lines = split_lines(in)
+    end =
+        when List.first(lines) is
+            Ok l -> Str.count_utf8_bytes(l)
+            Err _ -> crash "No lines found"
+    inds = find_ops_inds(in)
+    ranges = inds_to_ranges(inds, end + 1)
+    lines |> List.map(|line| line |> Str.to_utf8 |> extract_ranges(ranges) |> List.map(Str.from_utf8_lossy)) |> transpose
+
 expect
-    func_out = transpose([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
-    func_out == [[1, 4, 7], [2, 5, 8], [3, 6, 9]]
+    func_out = split_into_problem_lines(input)
+    func_out == [["123", " 45", "  6", "*  "], ["328", "64 ", "98 ", "+  "], [" 51", "387", "215", "*  "], ["64 ", "23 ", "314", "+  "]]
 
 parse_problem_row : List Str -> Problem
 parse_problem_row = |row|
@@ -55,21 +96,37 @@ parse_problem_row = |row|
         [] -> crash "Empty problem row"
         [.. as num_strs, op_str] -> { nums: parse_num_strs(num_strs), op: parse_op_str(op_str) }
 
+expect
+    func_out = parse_problem_row(["64 ", "23 ", "314", "+  "])
+    func_out == { nums: [623, 431, 4], op: Add }
+
 parse_op_str : Str -> Operation
 parse_op_str = |s|
-    when s is
+    when Str.trim(s) is
         "+" -> Add
         "*" -> Multiply
-        _ -> crash "Unknown operation: ${s}"
+        _ -> crash "Unknown operation: ${Str.trim(s)}"
+
+transpose_num_strs : List Str -> List Str
+transpose_num_strs = |num_strs|
+    num_strs |> List.map(Str.to_utf8) |> transpose |> List.map(|chars| Str.from_utf8_lossy(chars))
+
+expect
+    func_out = transpose_num_strs(["64 ", "23 ", "314"])
+    func_out == ["623", "431", "  4"]
 
 parse_num_str : Str -> Result U64 _
-parse_num_str = |s| Str.to_u64(s)
+parse_num_str = |s| s |> Str.trim |> Str.to_u64
 
 parse_num_strs : List Str -> List U64
 parse_num_strs = |num_strs|
-    when List.map_try(num_strs, parse_num_str) is
+    when List.map_try(transpose_num_strs(num_strs), parse_num_str) is
         Ok nums -> nums
         Err _ -> crash "Failed to parse number strings"
+
+expect
+    func_out = parse_num_strs(["64 ", "23 ", "314"])
+    func_out == [623, 431, 4]
 
 solve_problem : Problem -> U64
 solve_problem = |prob|
@@ -79,56 +136,3 @@ solve_problem = |prob|
 
 solve : Problems -> U64
 solve = |probs| probs |> List.walk(0, |total, prob| total + solve_problem(prob))
-
-find_separators : Str -> List U64
-find_separators = |s|
-    s
-    # |> Str.trim
-    |> Str.to_utf8
-    |> List.walk_with_index({ inds: [], found_space: Bool.false }, |state, char, ind|
-        when char is
-            ' ' if Bool.not state.found_space -> { inds: List.append(state.inds, ind), found_space: Bool.true }
-            ' ' -> { inds: state.inds, found_space: Bool.true }
-            _ -> { inds: state.inds, found_space: Bool.false }
-    ) |> .inds
-
-expect
-    func_out = find_separators("123 328  51 64 ")
-    func_out == [3, 7, 11]
-
-separators_to_ranges : List U64, U64 -> List [Pair U64 U64]
-separators_to_ranges = |inds, end|
-    indices = inds |> List.prepend(0) |> List.append(end)
-    List.map2(indices, List.drop_first(indices, 1), Pair)
-
-expect
-    func_out = separators_to_ranges([3, 7, 11], 14)
-    func_out == [Pair 0 3, Pair 3 7, Pair 7 11, Pair 11 14]
-
-extract_range : List a, [Pair U64 U64] -> List a
-extract_range = |list, range|
-    when range is
-        Pair i j -> List.sublist(list, { start: i, len: j - i })
-
-expect
-    func_out = extract_range([0,1,2,3,4,5,6,7], Pair 2 5)
-    func_out == [2,3,4]
-
-extract_ranges : List a, List [Pair U64 U64] -> List (List a)
-extract_ranges = |list, ranges| ranges |> List.map(|range| extract_range(list, range))
-
-expect
-    func_out = extract_ranges([0,1,2,3,4,5,6,7], [Pair 2 5, Pair 5 8])
-    func_out == [[2,3,4], [5,6,7]]
-
-
-extract_problems : Str -> List (List Str)
-extract_problems = |in|
-    lines = in |> Str.split_on("\n")
-    {seps, end} = when List.first(lines) is
-        Ok header -> {seps: find_separators(header), end: List.len(Str.to_utf8(header))}
-        Err _ -> crash "no lines"
-    ranges = separators_to_ranges(seps, end)
-    lines |> List.map(|line|
-        line |> Str.trim_end |> Str.to_utf8 |> extract_ranges(ranges) |> List.map(Str.from_utf8_lossy)
-    )
