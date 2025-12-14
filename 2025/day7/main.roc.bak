@@ -1,0 +1,161 @@
+app [main!] { pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.20.0/X73hGh05nNTkDHU06FHC0YfFaQB1pimX7gncRcao5mU.tar.br" }
+
+import pf.Stdout
+import "input" as input : Str
+
+Object : [Start, Empty, Splitter, Beam]
+Row : List Object
+Manifold : List Row
+State : { manifold : Manifold, pointer : U64, splits : U64 }
+
+main! = |_args|
+    final_state = simulate(input)
+    # dbg manifold_to_str(final_state.manifold)
+    Stdout.line!("Number of splits is: ${Num.to_str(final_state.splits)}")
+
+split_lines : Str -> List Str
+split_lines = |s| s |> Str.trim |> Str.split_on("\n")
+
+parse : Str -> Manifold
+parse = |in|
+    lines = split_lines(in)
+    lines
+    |> List.map(
+        |line|
+            chars = Str.to_utf8(line)
+            chars
+            |> List.map(
+                |char|
+                    when char is
+                        'S' -> Start
+                        '.' -> Empty
+                        '^' -> Splitter
+                        '|' -> Beam
+                        _ -> crash "Failed to parse input",
+            ),
+    )
+
+manifold_to_str : Manifold -> Str
+manifold_to_str = |manifold|
+    manifold
+    |> List.map(
+        |row|
+            row |> List.map(object_to_char) |> Str.from_utf8_lossy,
+    )
+    |> Str.join_with("\n")
+
+object_to_char : Object -> U8
+object_to_char = |obj|
+    when obj is
+        Start -> 'S'
+        Empty -> '.'
+        Splitter -> '^'
+        Beam -> '|'
+
+expect
+    manifold = parse(input)
+    func_out = manifold_to_str(manifold)
+    Str.trim(func_out) == Str.trim(input)
+
+locate_start : Row -> Result U64 [NotFound]
+locate_start = |row| row |> List.find_first_index(|obj| obj == Start)
+
+locate_beams : Row -> List U64
+locate_beams = |row|
+    row |> List.map_with_index(|obj, i| { obj, i }) |> List.keep_if(|{ obj, i: _i }| obj == Beam) |> List.map(|{ obj: _obj, i }| i)
+
+expect
+    func_out = locate_beams([Empty, Beam, Splitter, Beam, Empty])
+    func_out == [1, 3]
+
+place_beam : Row, U64 -> { row : Row, splits : U64 }
+place_beam = |row, i|
+    when List.get(row, i) is
+        Ok Empty -> { row: List.set(row, i, Beam), splits: 0 }
+        Ok Splitter -> { row: row |> List.set(i-1, Beam) |> List.set(i+1, Beam), splits: 1 }
+        Ok Beam -> { row: List.set(row, i, Beam), splits: 0 }
+        Ok Start -> crash "Cannot place beam on start"
+        Err _ -> crash "Index out of bounds"
+
+expect
+    row = [Empty, Empty, Empty]
+    func_out = place_beam(row, 1)
+    func_out == { row: [Empty, Beam, Empty], splits: 0 }
+expect
+    row = [Empty, Splitter, Empty]
+    func_out = place_beam(row, 1)
+    func_out == { row: [Beam, Splitter, Beam], splits: 1 }
+expect
+    row = [Empty, Empty, Splitter, Empty]
+    func_out = place_beam(row, 2)
+    func_out == { row: [Empty, Beam, Splitter, Beam], splits: 1 }
+
+initialise : Manifold -> Result State [StartNotFound, EmptyManifold, ManifoldTooSmall]
+initialise = |manifold|
+    when manifold is
+        [start_row, row, .. as rest] ->
+            when locate_start(start_row) is
+                Ok start_ind ->
+                    { row: new_row, splits } = place_beam(row, start_ind)
+                    { manifold: List.prepend(rest, new_row), pointer: 1, splits } |> Ok
+
+                Err _ -> Err StartNotFound
+
+        [] -> Err EmptyManifold
+        [_r] -> Err ManifoldTooSmall
+
+expect
+    manifold = [[Empty, Start, Empty], [Empty, Empty, Empty], [Empty, Splitter, Empty]]
+    func_out = initialise(manifold)
+    func_out == Ok { manifold: [[Empty, Beam, Empty], [Empty, Splitter, Empty]], pointer: 1, splits: 0 }
+expect
+    manifold = [[Empty, Start, Empty], [Empty, Splitter, Empty], [Empty, Empty, Empty]]
+    func_out = initialise(manifold)
+    func_out == Ok { manifold: [[Beam, Splitter, Beam], [Empty, Empty, Empty]], pointer: 1, splits: 1 }
+
+update : State -> State
+update = |state|
+    current_row =
+        when List.get(state.manifold, state.pointer) is
+            Ok r -> r
+            Err _ -> crash "Couldn't get current row at index: ${Num.to_str(state.pointer)}"
+    previous_row =
+        when List.get(state.manifold, state.pointer - 1) is
+            Ok r -> r
+            Err _ -> crash "Couldn't get previous row at index: ${Num.to_str(state.pointer - 1)}"
+    beam_positions = locate_beams(previous_row)
+    updated_row_and_splits =
+        beam_positions
+        |> List.walk(
+            { row: current_row, splits: state.splits },
+            |row_state, ind|
+                { row: new_row, splits: n_splits } = place_beam(row_state.row, ind)
+                { row: new_row, splits: n_splits + row_state.splits },
+        )
+    { manifold: List.set(state.manifold, state.pointer, updated_row_and_splits.row), pointer: state.pointer + 1, splits: updated_row_and_splits.splits }
+
+expect
+    state = { manifold: [[Empty,Beam,Empty], [Empty, Splitter, Empty]], pointer: 1, splits: 0 }
+    new_state = update(state)
+    new_state == { manifold: [[Empty,Beam,Empty], [Beam, Splitter, Beam]], pointer: 2, splits: 1 }
+expect
+    state = { manifold: [[Empty, Empty, Beam, Empty, Beam, Empty, Empty], [Empty, Empty, Splitter, Empty, Splitter, Empty, Empty]], pointer: 1, splits: 0 }
+    new_state = update(state)
+    new_state == { manifold: [[Empty, Empty, Beam, Empty, Beam, Empty, Empty], [Empty, Beam, Splitter, Beam, Splitter, Beam, Empty]], pointer: 2, splits: 2 }
+
+simulate : Str -> State
+simulate = |in|
+    initial_state =
+        when initialise(parse(in)) is
+            Ok st -> st
+            Err _ -> crash "Failed to initialise state"
+    n = List.len(initial_state.manifold)
+    List.range({ start: At initial_state.pointer, end: Before n })
+    |> List.walk(
+        initial_state,
+        |state, _|
+            new_state = update(state)
+            # dbg manifold_to_str(new_state.manifold)
+            new_state,
+    )
+
