@@ -5,10 +5,23 @@ app [main!] {
 
 import pf.Stdout
 import lib.Parser exposing [parse_input]
+import lib.BFS exposing [solve_machines]
+import lib.Types exposing [Machines]
 # import State exposing [press_button]
-import "example" as input : Str
+import "input" as input : Str
 
 main! = |_args|
     machines = parse_input(input)
-    dbg machines
-    Stdout.line!("Input is:\n${input}")
+    answer = get_fewest_presses(machines)
+    Stdout.line!("The solution is: ${Num.to_str(answer)}")
+
+get_fewest_presses : Machines -> U64
+get_fewest_presses = |machines|
+    machines
+    |> solve_machines
+    |> List.walk(0, |sum, sol|
+        when sol is
+            Ok n -> sum + n
+            Err NoSolution -> crash "Failed to solve a machine"
+    )
+
