@@ -14,7 +14,7 @@ parse_line = |line|
     parts = line |> Str.trim |> Str.split_on(" ")
     parts
     |> List.walk(
-        { diagram: [], schematics: [], joltage_reqs: [] },
+        { diagram: { on: [], length: 0 }, schematics: [], joltage_reqs: [] },
         |machine, part|
             if Str.starts_with(part, "[") and Str.ends_with(part, "]") then
                 { machine & diagram: parse_diagram(part) }
@@ -45,11 +45,11 @@ parse_diagram = |s|
     |> Str.replace_each("]", "")
     |> Str.to_utf8
     |> List.walk_with_index(
-        [],
+        { on: [], length: 0 },
         |state, char, i|
             when char is
-                '.' -> state
-                '#' -> List.append(state, i)
+                '.' -> { state & length: state.length + 1 }
+                '#' -> { on: List.append(state.on, i), length: state.length + 1 }
                 _ -> crash "parse_diagram: unexpected character",
     )
 

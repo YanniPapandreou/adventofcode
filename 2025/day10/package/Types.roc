@@ -1,6 +1,6 @@
 module [Diagram, Button, Schematics, JoltageReqs, Machine, Machines]
 
-Diagram : List U64
+Diagram : { on: List U64, length: U8 }
 Button : List U64
 Schematics : List Button
 JoltageReqs : List U64
