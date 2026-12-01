@@ -1,4 +1,4 @@
-import "input_1.txt" as input : Str
+import "input.txt" as input : Str
 
 main! = |_| {
 	values = input
@@ -21,13 +21,21 @@ main! = |_| {
 			)
 		},
 	)
-	three_most_common = counts
-		.to_list()
-		.sort_by_reversed(|(_k, v)| v)
+
+	# sorted counts in ascending order
+	sorted_counts = counts.to_list().sort_by(|(_k, v)| v)
+
+	ans1 = sorted_counts
+		.take_last(3)
+		.map(|(k, _v)| k)
+		.iter().product()?
+
+	ans2 = sorted_counts
 		.take_first(3)
 		.map(|(k, _v)| k)
-	answer : U64
-	answer = three_most_common.iter().product()?
-	echo!("Answer is:\n${answer.to_str()}\n")
+		.iter().product()?
+
+	echo!("Answer to problem 1 is:\n${ans1.to_str()}\n")
+	echo!("Answer to problem 2 is:\n${ans2.to_str()}\n")
 	Ok({})
 }
