@@ -1,8 +1,6 @@
-# import "example.txt" as input : Str
 import "input_1.txt" as input : Str
 
 main! = |_| {
-	# echo!("Contents of input: ${input}\n")
 	values = input
 		|>
 		Str.trim
