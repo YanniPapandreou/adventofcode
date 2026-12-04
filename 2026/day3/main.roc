@@ -293,19 +293,28 @@ is_rotated_square = |corners| {
 part2 : Str -> Try(U64, _)
 part2 = |input| {
 	grid = parse_grid(input)?
-	tree_inds = find_tree_inds(grid)
-	combinations(tree_inds, 4)
-		.iter()
-		.fold(
-			0,
-			|tot, corners| if is_rotated_square(corners) {
-				tot + 1
-			} else {
-				tot
-			},
-		)
-		|>
-		Ok
+	n_rows = grid.len()
+	n_cols = grid.first()?.len()
+	var $count = 0.U64
+	for x in 0..<n_cols {
+		for y in 0..<n_rows {
+			for dx in 1..=(n_cols - x) {
+				for dy in 0..=(n_rows - y) {
+					match corners_form_rotated_square(grid, (x, y), dx, dy) {
+						Ok(True) => {
+							$count = $count + 1
+						}
+						Ok(False) => {}
+						_ => {
+							dbg { x: x, y: y, dx: dx, dy: dy }
+							crash "unexpected error: (x, y) = (${x.to_str()}, ${y.to_str()}), dx = ${dx.to_str()}, dy = ${dy.to_str()}"
+						}
+					}
+				}
+			}
+		}
+	}
+	Ok($count)
 }
 
 expect part2(
@@ -317,3 +326,42 @@ expect part2(
 	\\..#....
 	\\....#..
 ) == Ok(6)
+
+corners_form_rotated_square : Grid, (U64, U64), U64, U64 -> Try(Bool, _)
+corners_form_rotated_square = |grid, (x, y), dx, dy| {
+	second = (x + dx, y + dy)
+	third_x = match second.0.minus_try(dy) {
+		Ok(new_x) => new_x
+		Err(Overflow) => {
+			return Ok(False)
+		}
+	}
+	third_y = second.1 + dx
+	third = (third_x, third_y)
+	fourth_x = match x.minus_try(dy) {
+		Ok(new_x) => new_x
+		Err(Overflow) => {
+			return Ok(False)
+		}
+	}
+	fourth = (fourth_x, y + dx)
+	corner_coords = [(x, y), second, third, fourth]
+	corners = match corner_coords.map_try(|(i, j)| get_cell(grid, j, i)) {
+		Ok(vals) => vals
+		Err(_) => return Ok(False)
+	}
+	Ok(corners.all(|cell| cell == Tree))
+}
+
+expect corners_form_rotated_square(
+	parse_grid(
+		\\.#...
+		\\....#
+		\\.....
+		\\#....
+		\\...#.
+	)?,
+	(1, 0),
+	3,
+	1,
+) == Ok(True)
