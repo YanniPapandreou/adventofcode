@@ -2,7 +2,9 @@ import "input.txt" as problem_input : Str
 
 main! = |_| {
 	ans1 = part1(problem_input)?
-	echo!("Answer to part 1 is: ${ans1.to_str()}")
+	echo!("Answer to part 1 is: ${ans1.to_str()}\n")
+	ans2 = part2(problem_input)?
+	echo!("Answer to part 2 is: ${ans2.to_str()}\n")
 	Ok({})
 }
 
@@ -275,6 +277,43 @@ is_rotated_square = |corners| {
 	if corners.len() != 4 {
 		return False
 	}
-	# combinations(corners, 2).map(|(x1, y1),)
-	True
+	dists = combinations(corners, 2).map(
+		|combos| {
+			match combos {
+				[pt1, pt2] => distSq(pt1, pt2)
+				_ => crash "impossible"
+			}
+		},
+	).sort()
+	sides_equal = Set.from_list(dists.take_first(4)).len() == 1
+	diags_equal = Set.from_list(dists.take_last(2)).len() == 1
+	sides_equal and diags_equal
 }
+
+part2 : Str -> Try(U64, _)
+part2 = |input| {
+	grid = parse_grid(input)?
+	tree_inds = find_tree_inds(grid)
+	combinations(tree_inds, 4)
+		.iter()
+		.fold(
+			0,
+			|tot, corners| if is_rotated_square(corners) {
+				tot + 1
+			} else {
+				tot
+			},
+		)
+		|>
+		Ok
+}
+
+expect part2(
+	\\..#....
+	\\....#..
+	\\.#....#
+	\\...#...
+	\\#....#.
+	\\..#....
+	\\....#..
+) == Ok(6)
