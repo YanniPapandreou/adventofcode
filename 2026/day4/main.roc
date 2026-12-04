@@ -125,15 +125,21 @@ find_valid_pattern = |barcode, available_colors, pattern_len, pattern| {
 	if pattern.len() == pattern_len {
 		return candidate_works(barcode, pattern)
 	}
-	for color in available_colors {
-		new_pattern = pattern.append(color)
-		if can_extend_pattern(barcode, new_pattern, pattern_len) {
-			if find_valid_pattern(barcode, available_colors, pattern_len, new_pattern) {
-				return True
+	available_colors.fold_until(
+		False,
+		|_, color| {
+			new_pattern = pattern.append(color)
+			if can_extend_pattern(barcode, new_pattern, pattern_len) {
+				if find_valid_pattern(barcode, available_colors, pattern_len, new_pattern) {
+					Break(True)
+				} else {
+					Continue(False)
+				}
+			} else {
+				Continue(False)
 			}
-		}
-	}
-	False
+		},
+	)
 }
 
 process_barcode : Barcode -> Try(U64, _)
