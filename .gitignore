@@ -7,3 +7,5 @@ main
 # Do NOT ignore files named 'main.roc' anywhere
 !main.roc
 !**/main.roc
+
+roc-linux_x86_64-0.1.0/
