@@ -120,7 +120,7 @@ candidate_works = |barcode, candidate| {
 expect !candidate_works(parse_barcode_str("?rv"), [R, V])
 expect candidate_works(parse_barcode_str("?rv"), [V, R])
 
-find_valid_pattern : Barcode, Candidate, U64, Candidate -> Bool
+find_valid_pattern : Barcode, List(Color), U64, Candidate -> Bool
 find_valid_pattern = |barcode, available_colors, pattern_len, pattern| {
 	if pattern.len() == pattern_len {
 		return candidate_works(barcode, pattern)
