@@ -1,13 +1,4 @@
-example : Str
-example =
-	\\A is at 10606,13707
-	\\B is +17,-161 from A
-	\\C is -91,+60 from D
-	\\E is at 10379,13888
-	\\G is +0,-0 from H
-	\\SHOVEL is between F and C
-	\\F is at 9960,13817
-	\\D is between E and B
+import "input.txt" as problem_input : Str
 
 PointId : Str
 
@@ -17,7 +8,7 @@ Delta : { dx : I64, dy : I64 }
 
 Instruction : [At(Point), From(PointId, Delta), Between(PointId, PointId)]
 
-Instructions : Dict(PointId, Instruction)
+Instructions : Dict(PointId, List(Instruction))
 
 parse_instruction : Str -> Try({ id : PointId, instruction : Instruction }, _)
 parse_instruction = |line| match line {
@@ -42,8 +33,8 @@ parse_instructions = |input| {
 				instructions.update(
 					id,
 					|entry| match entry {
-						Err(Missing) => Ok(instruction)
-						Ok(_) => crash "there should not already be an entry for id = ${id}"
+						Err(Missing) => Ok([instruction])
+						Ok(existing) => Ok(existing.append(instruction))
 					},
 				)
 					|> Ok
@@ -51,16 +42,27 @@ parse_instructions = |input| {
 		)
 }
 
+example : Str
+example =
+	\\A is at 10606,13707
+	\\B is +17,-161 from A
+	\\C is -91,+60 from D
+	\\E is at 10379,13888
+	\\G is +0,-0 from H
+	\\SHOVEL is between F and C
+	\\F is at 9960,13817
+	\\D is between E and B
+
 expect parse_instructions(example) == Ok(
 	Dict.from_list([
-		("A", At((10606, 13707))),
-		("B", From("A", { dx: 17, dy: -161 })),
-		("C", From("D", { dx: -91, dy: 60 })),
-		("E", At((10379, 13888))),
-		("G", From("H", { dx: 0, dy: 0 })),
-		("SHOVEL", Between("F", "C")),
-		("F", At((9960, 13817))),
-		("D", Between("E", "B")),
+		("A", [At((10606, 13707))]),
+		("B", [From("A", { dx: 17, dy: -161 })]),
+		("C", [From("D", { dx: -91, dy: 60 })]),
+		("E", [At((10379, 13888))]),
+		("G", [From("H", { dx: 0, dy: 0 })]),
+		("SHOVEL", [Between("F", "C")]),
+		("F", [At((9960, 13817))]),
+		("D", [Between("E", "B")]),
 	]),
 )
 
