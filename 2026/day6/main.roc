@@ -67,9 +67,30 @@ expect parse_input(
 compute_degs : AdjList -> Degs
 compute_degs = |adj| adj.map(|_k, v| v.len())
 
+filter_adj : AdjList -> AdjList
+filter_adj = |adj| {
+	degs = compute_degs(adj)
+	nodes_to_keep = degs.keep_if(|(_, deg)| deg == 4).keys()
+		|>
+		Set.from_list
+	adj
+		.keep_if(|(_, neighbours)| neighbours.len() == 4)
+		.map(|_, neighbours| neighbours.intersection(nodes_to_keep))
+}
+
+filter_until_get_centre : AdjList -> AdjList
+filter_until_get_centre = |adj| {
+	if adj.len() == 1 {
+		adj
+	} else {
+		filter_until_get_centre(filter_adj(adj))
+	}
+}
+
 part1 : Str -> Try(U64, _)
-part1 = |_| {
-	Ok(42)
+part1 = |input| {
+	adj = parse_input(input)?
+	filter_until_get_centre(adj).keys().first()
 }
 
 expect part1(
@@ -83,6 +104,7 @@ expect part1(
 ) == Ok(6)
 
 main! = |_| {
-	echo!("Hi\n")
+	ans1 = part1(problem_input)?
+	echo!("Answer for part 1 is: ${ans1.to_str()}\n")
 	Ok({})
 }
