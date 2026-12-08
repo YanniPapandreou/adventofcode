@@ -1,6 +1,6 @@
 const std = @import("std");
 const problem_input = @embedFile("data/day_8_input.txt");
-const example_input = @embedFile("data/day_8_example.txt");
+// const example_input = @embedFile("data/day_8_example.txt");
 
 const PassInfo = struct {
     seed: std.ArrayList(u8),
@@ -13,7 +13,7 @@ const PassInfo = struct {
         try list.appendSlice(alloc, seed);
         return .{
             .seed = list,
-            .start = start,
+            .start = start - 1,
             .len = len,
             .allocator = alloc,
         };
@@ -36,12 +36,24 @@ const PassInfo = struct {
         const len = try std.fmt.parseInt(usize, len_str, 10);
         return PassInfo.init(alloc, seed, start, len);
     }
+
+    pub fn generate_password(self: *PassInfo) ![]const u8 {
+        const end: usize = self.start + self.len;
+        var n: usize = 1;
+        while (self.seed.items.len < end) : (n += 1) {
+            const tmp = try self.allocator.dupe(u8, self.seed.items[(n - 1)..(2 * n - 1)]);
+            defer self.allocator.free(tmp);
+            std.mem.reverse(u8, tmp);
+            try self.seed.appendSlice(self.allocator, tmp);
+        }
+        return self.seed.items[self.start..end];
+    }
 };
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
-    std.debug.print("hello from advent of code day 8.\n", .{});
-    var pass_info = try PassInfo.parse(gpa, example_input);
+    var pass_info = try PassInfo.parse(gpa, problem_input);
     defer pass_info.deinit();
-    std.debug.print("pass_info: {any}\n", .{pass_info});
+    const password = try pass_info.generate_password();
+    std.debug.print("password: {s}\n", .{password});
 }
